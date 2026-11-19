@@ -1,0 +1,36 @@
+# Override settings for docker-compose.yml (the official distribution).
+# Automatically loaded when docker compose up is run.
+
+# On macOS, if a host directory (on a case-insensitive file system) is bind-mounted
+# as the MySQL data directory, MySQL starts with lower_case_table_names=2
+# (the usual behavior on Linux is 0).
+# In the past, migration with this configuration failed with "Got error 168 from storage engine".
+# Re-verification from an empty directory did not reproduce the failure, and the cause has not been identified.
+# To avoid problems caused by file system differences, the data directory is replaced
+# with a named volume.
+volumes:
+  db-data:
+services:
+  mysql:
+    volumes:
+      - db-data:/var/lib/mysql
+
+  # Joins the shared network so that it can connect to the data platform (DWH) and Lightdash.
+  # Service connection tests run from the server, and metadata ingestion runs from ingestion (Airflow).
+  openmetadata-server:
+    networks:
+      - app_net
+      - openmetadata-demo
+
+  ingestion:
+    networks:
+      - app_net
+      - openmetadata-demo
+    volumes:
+      # dbt artifacts of the data platform (manifest.json, catalog.json, run_results.json)
+      - ../data-platform/dbt/target:/opt/dbt-artifacts:ro
+
+networks:
+  # Network shared with the data platform and Lightdash (create it in advance with docker network create)
+  openmetadata-demo:
+    external: true

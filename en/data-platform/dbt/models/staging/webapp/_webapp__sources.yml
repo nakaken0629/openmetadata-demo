@@ -1,0 +1,40 @@
+sources:
+  - name: webapp
+    description: Tables loaded from the export files of the customer-facing e-commerce site (web app)
+    schema: raw_webapp
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 1, period: day}
+    tables:
+      - name: customers
+        description: Members. One row per registered customer
+        columns:
+          - name: id
+            description: Customer ID
+          - name: first_name
+            description: First name
+          - name: last_name
+            description: Last name (initial)
+      - name: orders
+        description: Orders. One row per order
+        columns:
+          - name: id
+            description: Order ID
+          - name: user_id
+            description: Customer ID of the customer who placed the order
+          - name: order_date
+            description: Order date
+          - name: status
+            description: Order status (placed, shipped, completed, return_pending, returned)
+      - name: payments
+        description: Payments. One order may have multiple payments (e.g., a combination of coupon and credit card)
+        columns:
+          - name: id
+            description: Payment ID
+          - name: order_id
+            description: Order ID
+          - name: payment_method
+            description: Payment method (credit_card, coupon, bank_transfer, gift_card)
+          - name: amount
+            description: Payment amount (in cents)

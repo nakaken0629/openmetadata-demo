@@ -1,0 +1,85 @@
+# Explicit project name (so that volume names and the like do not collide with other environments)
+name: openmetadata-demo-data-platform
+
+services:
+  # DWH
+  postgres:
+    container_name: data_platform_postgres
+    image: postgres:17
+    restart: always
+    # Load pg_stat_statements so that OpenMetadata can collect the query history
+    command: postgres -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=all
+    environment:
+      POSTGRES_USER: dwh
+      POSTGRES_PASSWORD: dwh
+      POSTGRES_DB: dwh
+    ports:
+      - "5432:5432"
+    volumes:
+      - dwh-data:/var/lib/postgresql/data
+      # SQL run on the first startup (creates the read-only user for OpenMetadata)
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - default
+      - openmetadata-demo
+    healthcheck:
+      test: pg_isready --username=dwh --dbname=dwh
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Prepares the export files (sources/). Exits when done
+  generator:
+    container_name: data_platform_generator
+    image: python:3.12-slim
+    working_dir: /work
+    command: >-
+      sh -c "python -B scripts/fetch_webapp.py
+      && python -B scripts/generate_crm.py
+      && python -B scripts/generate_ga.py"
+    volumes:
+      - ./scripts:/work/scripts:ro
+      - ./sources:/work/sources
+
+  # Loads the export files into the raw tables. Exits when loading is complete
+  loader:
+    container_name: data_platform_loader
+    image: postgres:17
+    command: bash /loader/load.sh
+    environment:
+      PGHOST: postgres
+      PGUSER: dwh
+      PGPASSWORD: dwh
+      PGDATABASE: dwh
+    volumes:
+      - ./loader:/loader:ro
+      - ./sources:/sources:ro
+    depends_on:
+      generator:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  # Builds and tests the models and generates documentation with dbt. Exits when done.
+  # Recompiling in docs generate would overwrite run_results.json (test results), so --no-compile
+  # reuses the build artifacts (manifest.json, run_results.json) as they are and generates only catalog.json.
+  # catalog.json is generated even if tests fail, and the exit code reflects the result of build.
+  dbt:
+    container_name: data_platform_dbt
+    build: ./dbt
+    command: >-
+      sh -c "dbt build; status=$$?;
+      dbt docs generate --no-compile && exit $$status"
+    volumes:
+      - ./dbt:/usr/app
+    depends_on:
+      loader:
+        condition: service_completed_successfully
+
+volumes:
+  dwh-data:
+
+networks:
+  # Network shared with OpenMetadata and Lightdash (create it in advance with docker network create)
+  openmetadata-demo:
+    external: true

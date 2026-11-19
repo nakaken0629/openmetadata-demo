@@ -1,0 +1,342 @@
+models:
+  - name: dim_customers
+    description: Customers. One row per web app member. A 360-degree customer view that combines CRM customer information with aggregated order, session, and inquiry values
+    config:
+      tags: [customer]
+    columns:
+      - name: customer_id
+        description: Customer ID
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            metrics:
+              customer_count:
+                type: count_distinct
+                label: Customer Count
+                description: Number of members
+      - name: first_name
+        description: First name
+      - name: last_name
+        description: Last name (initial)
+      - name: contact_id
+        description: CRM customer ID. NULL for members not registered in the CRM
+        data_tests:
+          # Some members are not registered in the CRM, so this is kept as a warning only
+          - not_null:
+              config:
+                severity: warn
+      - name: email
+        description: Email address (CRM)
+      - name: phone
+        description: Phone number (CRM)
+      - name: birth_date
+        description: Date of birth (CRM)
+      - name: membership_rank
+        description: Membership rank (CRM)
+      - name: is_email_opt_in
+        description: Whether the customer agreed to receive the email newsletter (CRM)
+      - name: first_order_date
+        description: First order date
+      - name: most_recent_order_date
+        description: Most recent order date
+      - name: number_of_orders
+        description: Number of orders
+      - name: lifetime_value
+        description: Total purchase amount (dollars)
+        config:
+          meta:
+            metrics:
+              average_lifetime_value:
+                type: average
+                label: Average LTV
+                description: Average total purchase amount per customer (dollars)
+                format: usd
+                round: 2
+      - name: number_of_sessions
+        description: Number of visits (sessions) to the e-commerce site
+      - name: number_of_inquiries
+        description: Number of inquiries
+
+  - name: dim_campaigns
+    description: Marketing campaigns. Aggregates the sessions, purchases, and revenue attributed to each campaign
+    config:
+      tags: [marketing]
+    columns:
+      - name: campaign_id
+        description: Campaign ID
+        data_tests: [unique, not_null]
+      - name: campaign_name
+        description: Campaign name
+      - name: utm_campaign
+        description: Value of utm_campaign
+      - name: channel
+        description: Distribution channel
+      - name: start_date
+        description: Start date
+      - name: end_date
+        description: End date
+      - name: budget
+        description: Budget (yen)
+        config:
+          meta:
+            metrics:
+              total_budget:
+                type: sum
+                label: Total Budget
+                description: Total budget of the campaigns (yen)
+                format: jpy
+      - name: number_of_sessions
+        description: Number of sessions attributed to the campaign
+      - name: number_of_conversions
+        description: Number of sessions that made a purchase, attributed to the campaign
+      - name: revenue
+        description: Revenue attributed to the campaign (dollars)
+        config:
+          meta:
+            metrics:
+              campaign_revenue:
+                type: sum
+                label: Campaign-Attributed Revenue
+                description: Total payment amount of orders purchased in sessions attributed to the campaign (dollars)
+                format: usd
+                round: 2
+
+  - name: fct_orders
+    description: Orders. One row per order. Includes payment amounts and the traffic source of the purchasing session
+    config:
+      tags: [sales]
+      meta:
+        joins:
+          - join: dim_customers
+            sql_on: ${fct_orders.customer_id} = ${dim_customers.customer_id}
+            relationship: many-to-one
+          - join: dim_campaigns
+            sql_on: ${fct_orders.campaign_id} = ${dim_campaigns.campaign_id}
+            relationship: many-to-one
+    columns:
+      - name: order_id
+        description: Order ID
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            metrics:
+              order_count:
+                type: count_distinct
+                label: Order Count
+                description: Number of orders
+      - name: customer_id
+        description: Customer ID of the customer who placed the order
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+        config:
+          meta:
+            metrics:
+              purchasing_customer_count:
+                type: count_distinct
+                label: Purchasing Customer Count
+                description: Number of customers who placed orders
+      - name: order_date
+        description: Order date
+      - name: status
+        description: Order status
+      - name: credit_card_amount
+        description: Payment amount by credit card (dollars)
+      - name: coupon_amount
+        description: Payment amount by coupon (dollars)
+        config:
+          meta:
+            metrics:
+              total_coupon_amount:
+                type: sum
+                label: Coupon Amount Used
+                description: Total payment amount by coupon (dollars)
+                format: usd
+                round: 2
+      - name: bank_transfer_amount
+        description: Payment amount by bank transfer (dollars)
+      - name: gift_card_amount
+        description: Payment amount by gift card (dollars)
+      - name: amount
+        description: Total payment amount (dollars)
+        data_tests:
+          - non_negative
+        config:
+          meta:
+            metrics:
+              total_revenue:
+                type: sum
+                label: Revenue
+                description: Total payment amount of orders (dollars)
+                format: usd
+                round: 2
+              average_order_value:
+                type: average
+                label: Average Order Value
+                description: Average payment amount per order (dollars)
+                format: usd
+                round: 2
+      - name: session_key
+        description: Key of the purchasing session
+      - name: traffic_source
+        description: Traffic source of the purchasing session
+      - name: traffic_medium
+        description: Traffic medium of the purchasing session
+      - name: campaign_id
+        description: Traffic source campaign of the purchasing session
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_campaigns')
+                field: campaign_id
+      - name: device_category
+        description: Device type of the purchasing session
+
+  - name: fct_sessions
+    description: Visits (sessions) to the e-commerce site. One row per session
+    config:
+      tags: [marketing]
+      meta:
+        joins:
+          - join: dim_campaigns
+            sql_on: ${fct_sessions.campaign_id} = ${dim_campaigns.campaign_id}
+            relationship: many-to-one
+        metrics:
+          conversion_rate:
+            type: number
+            label: Conversion Rate
+            description: Percentage of sessions that led to a purchase
+            # Dividing counts would perform integer division, so convert to numeric before dividing
+            sql: ${converted_session_count}::numeric / nullif(${session_count}, 0)
+            format: percent
+            round: 1
+    columns:
+      - name: session_key
+        description: Key that uniquely identifies a session
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            metrics:
+              session_count:
+                type: count_distinct
+                label: Session Count
+                description: Number of visits (sessions) to the e-commerce site
+              converted_session_count:
+                type: count_distinct
+                label: Purchase Session Count
+                description: Number of sessions that led to a purchase
+                filters:
+                  - is_converted: true
+      - name: user_pseudo_id
+        description: Anonymous user ID assigned to each browser (cookie)
+        config:
+          meta:
+            metrics:
+              visitor_count:
+                type: count_distinct
+                label: Visitor Count
+                description: Number of browsers (user_pseudo_id) that visited the e-commerce site
+      - name: customer_id
+        description: Customer ID. Even in sessions where the customer was not logged in, the session is attributed to that customer if the same browser has logged in before
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: session_number
+        description: Sequence number of the session for each user_pseudo_id
+      - name: session_date
+        description: Session start date
+      - name: session_started_at
+        description: Session start timestamp
+      - name: session_ended_at
+        description: Session end timestamp
+      - name: duration_seconds
+        description: Session duration (seconds)
+      - name: traffic_source
+        description: Traffic source
+      - name: traffic_medium
+        description: Traffic medium
+      - name: campaign_id
+        description: Traffic source campaign. NULL if not from a campaign
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_campaigns')
+                field: campaign_id
+      - name: device_category
+        description: Device type
+      - name: page_views
+        description: Number of page views
+        config:
+          meta:
+            metrics:
+              average_page_views:
+                type: average
+                label: Average Page Views
+                description: Average number of page views per session
+                round: 1
+      - name: item_views
+        description: Number of product detail page views
+      - name: is_converted
+        description: Whether a purchase was made during the session
+      - name: order_id
+        description: Order ID of the order placed during the session
+      - name: purchase_revenue
+        description: Purchase amount during the session (dollars)
+
+  - name: fct_inquiries
+    description: Inquiries. One row per inquiry
+    config:
+      tags: [customer]
+      meta:
+        joins:
+          - join: dim_customers
+            sql_on: ${fct_inquiries.customer_id} = ${dim_customers.customer_id}
+            relationship: many-to-one
+    columns:
+      - name: inquiry_id
+        description: Inquiry ID
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            metrics:
+              inquiry_count:
+                type: count_distinct
+                label: Inquiry Count
+                description: Number of inquiries
+              open_inquiry_count:
+                type: count_distinct
+                label: Open Inquiry Count
+                description: Number of inquiries that are not yet closed (open or in_progress)
+                filters:
+                  - status: "!closed"
+      - name: contact_id
+        description: CRM customer ID of the customer who made the inquiry
+      - name: customer_id
+        description: Customer ID of the customer who made the inquiry. NULL for prospects
+      - name: order_id
+        description: ID of the order the inquiry is about
+      - name: category
+        description: Inquiry category
+      - name: channel
+        description: Inquiry channel
+      - name: status
+        description: Status
+      - name: created_at
+        description: Received timestamp
+      - name: closed_at
+        description: Closed timestamp
+      - name: resolution_hours
+        description: Time from receipt to closure (hours). NULL if not yet closed
+        config:
+          meta:
+            metrics:
+              average_resolution_hours:
+                type: average
+                label: Average Resolution Hours
+                description: Average time from receipt to closure for closed inquiries (hours)
+                round: 1

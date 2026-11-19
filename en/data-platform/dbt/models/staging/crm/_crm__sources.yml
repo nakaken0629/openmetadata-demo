@@ -1,0 +1,70 @@
+sources:
+  - name: crm
+    description: Tables loaded from the export files of the internal customer management system (CRM)
+    schema: raw_crm
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 1, period: day}
+    tables:
+      - name: contacts
+        description: CRM customers. Includes most members and prospects who have not registered as members
+        columns:
+          - name: contact_id
+            description: CRM customer ID
+          - name: external_customer_id
+            description: Web app customer ID. Empty for prospects
+          - name: first_name
+            description: First name
+          - name: last_name
+            description: Last name (initial)
+          - name: email
+            description: Email address
+          - name: phone
+            description: Phone number
+          - name: birth_date
+            description: Date of birth
+          - name: membership_rank
+            description: Membership rank (bronze, silver, gold). Empty for prospects
+          - name: email_opt_in
+            description: Whether the customer agreed to receive the email newsletter
+          - name: created_at
+            description: Registration timestamp
+          - name: updated_at
+            description: Update timestamp
+      - name: inquiries
+        description: Inquiries from customers
+        columns:
+          - name: inquiry_id
+            description: Inquiry ID
+          - name: contact_id
+            description: CRM customer ID of the customer who made the inquiry
+          - name: order_id
+            description: ID of the order the inquiry is about (web app order ID). Empty if not related to an order
+          - name: category
+            description: Inquiry category (return, delivery, payment, product, account)
+          - name: channel
+            description: Inquiry channel (email, phone, chat)
+          - name: status
+            description: Status (open, in_progress, closed)
+          - name: created_at
+            description: Received timestamp
+          - name: closed_at
+            description: Closed timestamp
+      - name: campaigns
+        description: Marketing campaigns
+        columns:
+          - name: campaign_id
+            description: Campaign ID
+          - name: campaign_name
+            description: Campaign name
+          - name: utm_campaign
+            description: Value of utm_campaign attached to ad and email links. Corresponds to the traffic_campaign in GA
+          - name: channel
+            description: Distribution channel (email, social, cpc)
+          - name: start_date
+            description: Start date
+          - name: end_date
+            description: End date
+          - name: budget
+            description: Budget (yen)

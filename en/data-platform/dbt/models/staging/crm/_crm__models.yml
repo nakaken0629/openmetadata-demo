@@ -1,0 +1,98 @@
+models:
+  - name: stg_crm__contacts
+    description: CRM customers
+    columns:
+      - name: contact_id
+        description: CRM customer ID
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Web app customer ID. NULL for prospects
+        data_tests:
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_webapp__customers')
+                field: customer_id
+      - name: first_name
+        description: First name
+      - name: last_name
+        description: Last name (initial)
+      - name: email
+        description: Email address
+        data_tests: [unique]
+      - name: phone
+        description: Phone number
+      - name: birth_date
+        description: Date of birth
+      - name: membership_rank
+        description: Membership rank. NULL for prospects
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [bronze, silver, gold]
+      - name: is_email_opt_in
+        description: Whether the customer agreed to receive the email newsletter
+      - name: created_at
+        description: Registration timestamp
+      - name: updated_at
+        description: Update timestamp
+
+  - name: stg_crm__inquiries
+    description: CRM inquiries
+    columns:
+      - name: inquiry_id
+        description: Inquiry ID
+        data_tests: [unique, not_null]
+      - name: contact_id
+        description: CRM customer ID of the customer who made the inquiry
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_crm__contacts')
+                field: contact_id
+      - name: order_id
+        description: ID of the order the inquiry is about. NULL if not related to an order
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_webapp__orders')
+                field: order_id
+      - name: category
+        description: Inquiry category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [return, delivery, payment, product, account]
+      - name: channel
+        description: Inquiry channel
+      - name: status
+        description: Status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [open, in_progress, closed]
+      - name: created_at
+        description: Received timestamp
+      - name: closed_at
+        description: Closed timestamp. NULL if not yet closed
+
+  - name: stg_crm__campaigns
+    description: CRM marketing campaigns
+    columns:
+      - name: campaign_id
+        description: Campaign ID
+        data_tests: [unique, not_null]
+      - name: campaign_name
+        description: Campaign name
+      - name: utm_campaign
+        description: Value of utm_campaign
+        data_tests: [unique, not_null]
+      - name: channel
+        description: Distribution channel
+      - name: start_date
+        description: Start date
+      - name: end_date
+        description: End date
+      - name: budget
+        description: Budget (yen)
