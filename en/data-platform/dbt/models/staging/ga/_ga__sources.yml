@@ -1,0 +1,40 @@
+sources:
+  - name: ga
+    description: Tables loaded from the daily export files of Google Analytics
+    schema: raw_ga
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 1, period: day}
+    tables:
+      - name: events
+        description: Events that occurred on the e-commerce site. One row per event (flattened format of the GA4 event export)
+        columns:
+          - name: event_date
+            description: Event date (string in YYYYMMDD format)
+          - name: event_timestamp
+            description: Event timestamp (microseconds since the UNIX epoch)
+          - name: event_name
+            description: Event name (session_start, page_view, view_item, add_to_cart, begin_checkout, login, purchase)
+          - name: user_pseudo_id
+            description: Anonymous user ID assigned to each browser (cookie)
+          - name: user_id
+            description: Customer ID assigned after login. Corresponds to the customer ID of the web app
+          - name: ga_session_id
+            description: Session ID (UNIX seconds of the session start time). Unique in combination with user_pseudo_id
+          - name: ga_session_number
+            description: Sequence number of the session for each user_pseudo_id
+          - name: page_location
+            description: Page URL
+          - name: traffic_source
+            description: Traffic source (google, newsletter, etc.)
+          - name: traffic_medium
+            description: Traffic medium (organic, email, cpc, etc.)
+          - name: traffic_campaign
+            description: Campaign of the traffic source (utm_campaign). Corresponds to the campaigns in CRM
+          - name: device_category
+            description: Device type (desktop, mobile, tablet)
+          - name: transaction_id
+            description: Transaction ID of the purchase event. Corresponds to the order ID of the web app
+          - name: purchase_revenue
+            description: Revenue amount of the purchase event (dollars)

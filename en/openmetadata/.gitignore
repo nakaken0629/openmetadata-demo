@@ -1,0 +1,2 @@
+# MySQL data (bind-mounted in docker-compose.yml)
+docker-volume/

@@ -18,3 +18,10 @@
 | `openmetadata/` | OpenMetadata 本体 | メタデータ管理基盤。データ基盤・Lightdash からメタデータを取り込む |
 | `data-platform/` | データ基盤 | dbt によるサンプルデータ基盤 |
 | `lightdash/` | Lightdash | データ基盤上の BI ツール |
+
+## 英語版
+
+英語版は、次の場所にあります。
+
+- ルートの README: [README_en.md](README_en.md)
+- サブシステム（英語版）: `en/` 配下の `en/openmetadata/`、`en/data-platform/`、`en/lightdash/`

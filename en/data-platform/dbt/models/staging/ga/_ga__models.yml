@@ -1,0 +1,39 @@
+models:
+  - name: stg_ga__events
+    description: GA events
+    columns:
+      - name: event_date
+        description: Event date
+      - name: event_at
+        description: Event timestamp
+        data_tests: [not_null]
+      - name: event_name
+        description: Event name
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [session_start, page_view, view_item, add_to_cart, begin_checkout, login, purchase]
+      - name: user_pseudo_id
+        description: Anonymous user ID assigned to each browser (cookie)
+        data_tests: [not_null]
+      - name: customer_id
+        description: Customer ID assigned after login. NULL if not logged in
+      - name: session_key
+        description: Key that uniquely identifies a session (combination of user_pseudo_id and the GA session ID)
+        data_tests: [not_null]
+      - name: session_number
+        description: Sequence number of the session for each user_pseudo_id
+      - name: page_path
+        description: Page path
+      - name: traffic_source
+        description: Traffic source
+      - name: traffic_medium
+        description: Traffic medium
+      - name: traffic_campaign
+        description: Campaign of the traffic source (utm_campaign). NULL if not from a campaign
+      - name: device_category
+        description: Device type
+      - name: order_id
+        description: Order ID of the purchase event
+      - name: purchase_revenue
+        description: Revenue amount of the purchase event (dollars)

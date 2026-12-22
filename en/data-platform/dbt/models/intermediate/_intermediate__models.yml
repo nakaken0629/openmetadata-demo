@@ -1,0 +1,54 @@
+models:
+  - name: int_sessions
+    description: GA events aggregated by session. The traffic source and device are the values of the first event in the session
+    columns:
+      - name: session_key
+        description: Key that uniquely identifies a session
+        data_tests: [unique, not_null]
+      - name: user_pseudo_id
+        description: Anonymous user ID assigned to each browser (cookie)
+      - name: customer_id
+        description: Customer ID of the customer who logged in during the session. NULL if not logged in
+      - name: session_number
+        description: Sequence number of the session for each user_pseudo_id
+      - name: session_date
+        description: Session start date
+      - name: session_started_at
+        description: Timestamp of the first event in the session
+      - name: session_ended_at
+        description: Timestamp of the last event in the session
+      - name: traffic_source
+        description: Traffic source
+      - name: traffic_medium
+        description: Traffic medium
+      - name: traffic_campaign
+        description: Campaign of the traffic source (utm_campaign)
+      - name: device_category
+        description: Device type
+      - name: page_views
+        description: Number of page views
+      - name: item_views
+        description: Number of product detail page views
+      - name: is_converted
+        description: Whether a purchase was made during the session
+      - name: order_id
+        description: Order ID of the order placed during the session
+      - name: purchase_revenue
+        description: Purchase amount during the session (dollars)
+
+  - name: int_order_payments
+    description: Payment amounts per order, aggregated by payment method
+    columns:
+      - name: order_id
+        description: Order ID
+        data_tests: [unique, not_null]
+      - name: credit_card_amount
+        description: Payment amount by credit card (dollars)
+      - name: coupon_amount
+        description: Payment amount by coupon (dollars)
+      - name: bank_transfer_amount
+        description: Payment amount by bank transfer (dollars)
+      - name: gift_card_amount
+        description: Payment amount by gift card (dollars)
+      - name: total_amount
+        description: Total payment amount (dollars)
